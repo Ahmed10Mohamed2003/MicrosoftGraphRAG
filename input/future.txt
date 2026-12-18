@@ -1,0 +1,337 @@
+The Future of RAG
+A step-by-step guide for beginners
+Based on the last chapter (chapter 17, from 2:12:06 to 2:33:09) of the
+freeCodeCamp course "Learn RAG From Scratch" by Lance Martin of
+LangChain. The talk is called "Is RAG Really Dead?"
+Everything here follows what is said in the transcript. Diagrams are drawn for this guide.
+The Future of RAG - step-by-step guide Page 2
+What you will learn
+This chapter is a talk about one question: now that AI models can read huge amounts of
+text at once, do we still need RAG? Lance's answer is "yes, but RAG will change." The
+guide follows his talk in order:
+Part Topic Why it matters
+1 Context windows are getting huge The reason people ask "is RAG dead?"
+2 A quick reminder of what RAG is So we compare the right things
+3 The multi-needle experiment Tests whether long context can replace retrieval
+4 What the experiment showed Three findings, and a possible reason
+5 Why you should be skeptical Fancy test results can be too easy
+6 RAG today versus stuffing everything in Both extremes have problems
+7 Document-centric RAG The middle ground Lance suggests
+8 Multi-representation indexing and
+RAPTOR
+Two tricks for working with whole documents
+9 Long-context embedding models Needed to embed whole documents
+10 Reasoning on top of RAG (Self-RAG,
+CRAG)
+Moving from one-shot to a loop
+11 The overall picture What stays, what fades, what grows
+12 How this connects to your notebook You already built part of the future
+Words you need first
+Word Plain meaning
+Token A small piece of text, roughly three-quarters of a word. Models count text in
+tokens.
+Context window How much text (in tokens) a model can read in one go. Think of it as the
+model's desk size.
+LLM The AI model that reads and writes text.
+Chunk A small piece cut out of a longer document.
+Embedding Turning text into numbers so a computer can measure "similar in meaning".
+Index / vector store A database holding the chunks and their numbers, ready to be searched.
+Retrieval Searching that database to find the pieces most related to a question.
+Hallucination When the AI states something that is not supported by the documents (it made
+it up).
+The Future of RAG - step-by-step guide Page 3
+Part 1: Context windows are getting huge
+(2:12:21 - 2:13:19)
+Lance opens with a chart: models are trained on more and more text, and, more importantly,
+they can read more and more text at once.
+Figure 1. Context window sizes mentioned in the talk (bar heights follow the numbers he gives; the scale is
+logarithmic, so each step up is roughly ten times bigger).
+In his words, about a year before the talk, top models handled around 4,000 to 8,000
+tokens, which is dozens of pages. Then Claude 2 arrived with 200,000, GPT-4 with 128,000
+(hundreds of pages), and now Claude 3 and Gemini offer 1,000,000 tokens: hundreds to
+thousands of pages.
+That leads to the big question of the talk:
+What Lance says (2:13:11 in the video)
+If you can stuff many thousands of pages into the context window, why do you need a retrieval
+system?
+In plain words
+A model with a small desk could only look at a few pages, so we had to search a library first and put
+just the best pages on the desk. If the desk becomes big enough for the whole library, maybe we can
+skip the searching. That is the "is RAG dead?" argument.
+The Future of RAG - step-by-step guide Page 4
+Part 2: A quick reminder of what RAG is (2:13:27
+- 2:14:06)
+Figure 2. The RAG flow, as Lance describes it.
+Lance defines RAG as reasoning and retrieval over chunks of information:
+• Documents are indexed, so they can be found later.
+• They are retrieved by some mechanism: usually semantic similarity search or keyword
+search.
+• The retrieved documents go to an LLM, which reasons about them so the answer is
+grounded in them.
+The important point he makes: it is typically multiple documents, and it involves some
+form of reasoning. So to replace RAG, a long-context model would have to be good at
+finding several facts and reasoning over them. That is exactly what he tests next.
+Part 3: The multi-needle experiment (2:14:06 -
+2:16:00)
+Lance teamed up with Greg Kamradt, who had already made "needle in a haystack" tests. In
+those tests, one fact (the needle) is hidden inside a huge amount of text, here Paul Graham
+essays (the haystack), and the model is asked to find it.
+Real RAG questions usually need several facts, so Lance extended the test to multi-needle.
+He built on a playful Anthropic challenge where pizza ingredients were hidden in the text, and
+split the secret ingredients into three needles: figs, prosciutto and goat cheese. (The
+transcript spells the middle one "Pudo", which is a transcription slip.)
+The Future of RAG - step-by-step guide Page 5
+Figure 3. Top: how the test is set up. Bottom: a sketch of the pattern found (not the exact data).
+How the test works, step by step:
+• Question: "What are the secret ingredients needed to build a perfect pizza?"
+• Place the needles: you choose where the first needle goes (a percentage of the way into
+the text); the other two are spread at roughly equal gaps after it.
+• Ask the model with the whole text plus the question.
+• Grade the answer: were all ingredients present, and if not, which ones are missing?
+• It is all open source, with the link in the video description.
+He also added a reasoning version: besides listing the ingredients, the model must return
+the first letter of each ingredient.
+In plain words
+Imagine hiding three sticky notes in a 300-page book, then asking someone to find all three and
+combine them. That is much closer to a real question than finding a single note.
+The Future of RAG - step-by-step guide Page 6
+Part 4: What the experiment showed (2:16:00 -
+2:19:38)
+He ran the test with GPT-4 on a 120,000-token context, asking for 1, 3 or 10 needles, with
+and without the reasoning step. Three clear findings came out:
+Figure 4. The three findings.
+Finding 1: more facts is harder
+As the number of needles goes up, the percentage found goes down. Asking for 10 needles
+found only around 60% of them. This feels intuitive: more facts to find, worse performance.
+Finding 2: reasoning is harder than just retrieving
+Returning the ingredients works better than returning the ingredients and the first letters.
+Adding reasoning on top of retrieval lowers performance.
+Finding 3: needles near the start are forgotten more
+Lance asked where the missed needles were. With a short context (about 1,000 tokens) all
+needles were found. As the context grew toward 120,000 tokens, the needles placed at the
+start of the document failed to be retrieved more often than those at the end. He ran nine
+trials, and Greg saw the same with single needles, so it looks like a consistent result.
+A possible reason: recency bias
+Someone sent him a paper suggesting recency bias. The most useful tokens for predicting
+the next word are usually the ones closest to where the model is writing, so the model learns
+to pay more attention to recent tokens. That is not great for retrieval, where the answer may
+be anywhere.
+What Lance says (2:18:27 in the video)
+It's like if you read a book and I asked you a question about the first chapter: you might have
+forgotten it.
+Careful: it is only a possible reason
+Lance says recency bias "may" be the explanation. It is a suggestion from a paper, not something he
+proved.
+The Future of RAG - step-by-step guide Page 7
+His summary: reasoning is harder than retrieval, more needles is harder, and needles near
+the start of the context are harder to retrieve than those near the end. The takeaway is "be
+wary of just context stuffing": with long context, there are no retrieval guarantees.
+Part 5: Why you should be skeptical (2:19:47 -
+2:21:21)
+Lance adds some caution, even about his own experiment. Impressive "needle in a haystack"
+charts from model providers can be misleadingly easy, for three reasons:
+Why the usual test is easy What real life looks like
+Often only one needle You usually need to find several facts
+No reasoning needed, just spotting the fact You usually have to reason on top of what you
+found
+The needle is very different from the
+background text
+Real facts are often subtle and look like the text
+around them; he mentions work showing that
+subtler needles are retrieved worse
+He says that when you see strong needle-in-a-haystack results from model providers, you
+should be skeptical and not assume you will get high-quality retrieval from long-context
+models.
+But he also adds a balance: "this will certainly get better." His conclusion is a quote he
+borrows from the musician Frank Zappa about jazz:
+What Lance says (2:21:21 in the video)
+Jazz isn't dead, it just smells funny. I think the same for RAG: RAG is not dead, but it will change.
+Part 6: Today's RAG versus stuffing everything
+in (2:21:30 - 2:23:44)
+Today's RAG: precise retrieval of small chunks
+Typical RAG today is focused on precisely finding the right chunks. The usual steps are:
+• Cut documents into chunks, often with odd methods. Things like chunk size are picked
+almost arbitrarily.
+• Embed the chunks and store them in an index.
+• Embed the question and run a nearest-neighbour similarity search.
+• Pick a number k: how many chunks to retrieve.
+• Filter or post-process the retrieved chunks, then answer using them.
+With long-context models, Lance asks whether this is still the most reasonable approach. The
+risks of the chunk-focused style:
+• Over-engineering and higher complexity.
+The Future of RAG - step-by-step guide Page 8
+• Sensitivity to odd parameters like chunk size and k.
+• Lower recall: you only pick a few very precise chunks, so you can miss things.
+• You are beholden to particular embedding models.
+The opposite extreme: put everything in the context
+Lance says that simply throwing all your documents into the context will probably not be the
+preferred approach either:
+• Higher latency (slower) and higher token usage.
+• Cost: he says that, at the time, a 100,000-token GPT-4 call was about $1 per
+generation, and joked that he spent a lot of LangChain's money on the multi-needle
+analysis.
+• You can't audit retrieval: you cannot see what the model actually used.
+• Security and authentication: if different users may only see different documents, it is
+hard to enforce when everything is dumped into one context.
+Figure 5. Both ends of the scale have problems; the middle looks best (Lance calls it a "Pareto-optimal"
+regime, meaning a good trade-off).
+In plain words
+Cutting a book into tiny scraps is fiddly and you may lose the answer. Giving someone the entire
+library every time is slow, expensive and unsafe. The sensible choice is to hand over the right whole
+documents.
+The Future of RAG - step-by-step guide Page 9
+Part 7: Document-centric RAG (2:23:44 -
+2:25:12)
+Lance proposes working at the document level. A document is a self-contained piece of
+context. So: no chunking, just retrieve and use the full document. You then stop worrying
+about chunk size.
+The problems that do not go away
+Even if you retrieve whole documents, you still need to send a question to the right place. So
+these ideas stay useful in the long-context world:
+Idea What it is Example from the talk
+Query analysis Rewriting the question so retrieval
+works better
+Rephrase a vague question
+Routing Sending the question to the right
+data source
+Relational DB, graph DB or vector store
+Query
+construction
+Turning a question into a database
+query
+Text-to-SQL, text-to-Cypher (for graphs),
+text-to-metadata filters for vector stores
+He notes you will probably not dump your whole SQL database into the model. You will still
+write SQL and graph queries, maybe being more generous in what you extract. Likewise for
+documents: keep them stored separately, but aim to retrieve full documents instead of
+worrying about chunk size.
+Part 8: Two tricks for whole documents (2:25:12
+- 2:27:28)
+Trick 1: multi-representation indexing
+Lance mentions a paper on this (about proposition indexing, "Dense X Retrieval"). The idea:
+The Future of RAG - step-by-step guide Page 10
+Figure 6. Search with a summary, answer with the whole document.
+• Take each full document and write a summary of it.
+• Index the summary (embed it and store it).
+• At question time, embed the question and match it against the summaries to find the right
+document.
+• Pass the full document to the LLM for the final answer.
+Why it works: you do not have to embed huge documents. You can use a good "descriptive
+summary" prompt, and the problem becomes "get me the right document", which is
+easier than "get me the right chunk." A variant is the parent document retriever: search
+with small chunks but return the full document. The common point: keep full documents
+for generation, use summaries or chunks only for retrieval.
+Trick 2: RAPTOR
+A newer paper that tackles a different problem: what if a question needs information from
+many documents?
+The Future of RAG - step-by-step guide Page 11
+Figure 7. RAPTOR builds a pyramid of summaries and indexes every level.
+• Embed the documents and cluster similar ones together.
+• Summarize each cluster.
+• Repeat on the summaries, recursively, until you have one very high-level summary of
+the whole collection.
+• Index everything: the documents and all the summary levels.
+Now a question that draws on many documents probably matches a summary that already
+combines that information. The paper uses chunks as the bottom level, but Lance says (in his
+own video and notebook) it also works with full documents.
+In plain words
+RAPTOR is like a book with chapter summaries, a summary of the summaries, and a one-page
+overview. Whatever the scale of your question, there is a level that answers it.
+The Future of RAG - step-by-step guide Page 12
+Part 9: Long-context embedding models
+(2:27:28 - 2:28:25)
+To embed whole documents (as in the tricks above), the embedding model must accept
+long inputs. Lance says this is an interesting trend to follow. He points to a blog post from
+Hazy Research on the Monarch Mixer, a new architecture that handles longer context, with
+a 32,000-token embedding model available on Together AI, which he says is worth
+experimenting with.
+Long-context embeddings fit well with the document-summarization trees from RAPTOR:
+embed full documents and build summary trees over them.
+Part 10: Reasoning on top of RAG (2:28:25 -
+2:31:40)
+From single-shot to a loop
+Today's RAG is single-shot: chunk, embed, store, retrieve, generate, done. Lance says there
+is no reason not to add reasoning on top of retrieval and generation, with feedback if
+there are errors.
+Figure 8. Single-shot RAG (left) versus the cyclic, self-reflective flow (right).
+Self-RAG (built with LangGraph)
+• Grade the relevance of retrieved documents against the question.
+• If they are not relevant, rewrite the question and try again (he says you can do many
+things; here it is question rewriting).
+• Grade the answer for hallucinations.
+• Grade the answer for relevance to the question.
+This turns RAG from a straight line into a cyclic flow. It still matters with long-context
+models. He says you should take advantage of increasingly fast, capable LLMs to do the
+grading.
+The Future of RAG - step-by-step guide Page 13
+The latency worry
+Many people asked about latency, and he agrees there is a trade-off between accuracy and
+speed. His answers:
+• Use very fast models for grading, such as those on Groq or GPT-3.5 Turbo. Grading is a
+fairly easy task.
+• Limit the loop to one turn of cyclic iteration to cap the delay.
+Corrective RAG (CRAG)
+Another problem: a question may be outside the scope of your index. The CRAG paper
+handles this by grading like before, and if the documents are not relevant, doing a web
+search and giving those results to the LLM.
+Figure 9. Corrective RAG: web search is the fallback when the index cannot help.
+He adds that this approach makes RAG systems more performant and less brittle to
+out-of-domain questions, that it works well with open-source models (he ran it with Mistral
+7B locally on his laptop using Ollama), and that it is independent of context length: it is
+reasoning you add on top of retrieval.
+The Future of RAG - step-by-step guide Page 14
+Part 11: The overall picture (2:31:40 - 2:33:09)
+Figure 10. The RAG pipeline Lance describes for the long-context era.
+Lance finishes by sorting ideas into what stays, what fades and what grows:
+Stays important Gets less emphasis Grows in importance
+Routing the question to the right
+database or document
+Document chunking (working
+with full documents is probably
+the better trade-off)
+Reasoning after retrieval:
+grading documents and
+checking generations for
+hallucinations
+Query analysis Clever document indexing:
+multi-representation and
+RAPTOR
+Query construction (text-to-SQL
+and similar)
+Cyclic "flow" systems instead of
+one prompt and one response
+He sees this as a general shift "from a naive prompt-response paradigm to a flow
+paradigm," already visible in code generation, and expects it to carry over to RAG: systems
+with a cyclic flow that operate on documents, use long-context LLMs, and still use routing and
+query analysis. Reasoning before retrieval, and reasoning after retrieval.
+What Lance says (2:21:21 in the video)
+RAG is not dead, but it will change.
+The Future of RAG - step-by-step guide Page 15
+Part 12: How this connects to your notebook
+The notebook you have been building is the "reasoning on top of RAG" part of this
+chapter:
+Idea in the talk Where it is in your notebook
+Grade the relevance of retrieved
+documents
+retrieval_grader and the grade_documents node
+Rewrite the question and try again question_rewriter and the transform_query node
+Corrective RAG: fall back to web search web_search_tool (Tavily) and the web_search node
+Check for hallucinations hallucination_grader
+Check the answer is relevant answer_grader
+Routing the question to the right source question_router and the route_question edge
+Cyclic flow instead of one shot The LangGraph workflow (nodes and edges that loop back)
+Open-source / small models work too You used free local embeddings (HuggingFace) in the
+index
+The parts of the talk that your notebook does not use are the document-level ideas:
+multi-representation indexing, RAPTOR and long-context embedding models. Those are
+things you could try next.
+Quick recap in six lines
+1) Models can now read huge texts, so people ask if RAG is dead. 2) Lance's multi-needle test shows
+long context is not reliable: more facts, reasoning and early positions make it worse. 3) Stuffing
+everything in is also slow, costly, unauditable and hard to secure. 4) Better middle ground: retrieve
+whole documents (summaries, RAPTOR, long-context embeddings). 5) Add reasoning around
+retrieval: routing, grading, rewriting, web fallback. 6) Verdict: RAG is not dead, it will change.
+Note on sources: this guide is based on the transcript of chapter 17 of the freeCodeCamp video
+(https://www.youtube.com/watch?v=sVcwVQRHIc8, from about 2:12:02). The transcript was auto-generated,
+so a few names were corrected from context (Greg Kamradt, Monarch Mixer, Groq, Ollama). Figure 3 (bottom)
+is a sketch of the described pattern, not the original chart.
